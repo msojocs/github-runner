@@ -1,0 +1,21 @@
+services:
+  github-runner:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        RUNNER_VERSION: ${RUNNER_VERSION:-latest}
+        DOCKER_APT_REPO: ${DOCKER_APT_REPO:-https://download.docker.com/linux/ubuntu}
+    image: github-runner:ubuntu-20.04
+    container_name: ${RUNNER_NAME:-github-runner}
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - RUNNER_WORKDIR=${RUNNER_WORKDIR:-/tmp/github-runner-work}
+    volumes:
+      # 挂载宿主机 Docker Socket，使 Runner 内可直接使用宿主机 Docker
+      - /var/run/docker.sock:/var/run/docker.sock
+      # 宿主机与容器保持一致的工作目录路径，避免使用宿主 Docker 挂载卷时路径错位
+      - ${RUNNER_WORKDIR:-/tmp/github-runner-work}:${RUNNER_WORKDIR:-/tmp/github-runner-work}
