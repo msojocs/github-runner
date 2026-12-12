@@ -1,21 +1,37 @@
+x-runner-base: &runner-base
+  image: github-runner:ubuntu-20.04
+  restart: unless-stopped
+  env_file:
+    - path: .env
+      required: false
+
 services:
-  github-runner:
+  runner-repo-a:
+    <<: *runner-base
     build:
       context: .
       dockerfile: Dockerfile
       args:
         RUNNER_VERSION: ${RUNNER_VERSION:-latest}
         DOCKER_APT_REPO: ${DOCKER_APT_REPO:-https://download.docker.com/linux/ubuntu}
-    image: github-runner:ubuntu-20.04
-    container_name: ${RUNNER_NAME:-github-runner}
-    restart: unless-stopped
-    env_file:
-      - path: .env
-        required: false
+    container_name: runner-repo-a
     environment:
-      - RUNNER_WORKDIR=${RUNNER_WORKDIR:-/tmp/github-runner-work}
+      - GITHUB_URL=${REPO_A_URL:-https://github.com/owner/repo-a}
+      - RUNNER_NAME=${REPO_A_RUNNER_NAME:-runner-repo-a}
+      - RUNNER_WORKDIR=${RUNNER_WORKDIR_BASE:-/tmp/github-runner-work}/repo-a
     volumes:
       # 挂载宿主机 Docker Socket，使 Runner 内可直接使用宿主机 Docker
       - /var/run/docker.sock:/var/run/docker.sock
       # 宿主机与容器保持一致的工作目录路径，避免使用宿主 Docker 挂载卷时路径错位
-      - ${RUNNER_WORKDIR:-/tmp/github-runner-work}:${RUNNER_WORKDIR:-/tmp/github-runner-work}
+      - ${RUNNER_WORKDIR_BASE:-/tmp/github-runner-work}/repo-a:${RUNNER_WORKDIR_BASE:-/tmp/github-runner-work}/repo-a
+
+  runner-repo-b:
+    <<: *runner-base
+    container_name: runner-repo-b
+    environment:
+      - GITHUB_URL=${REPO_B_URL:-https://github.com/owner/repo-b}
+      - RUNNER_NAME=${REPO_B_RUNNER_NAME:-runner-repo-b}
+      - RUNNER_WORKDIR=${RUNNER_WORKDIR_BASE:-/tmp/github-runner-work}/repo-b
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${RUNNER_WORKDIR_BASE:-/tmp/github-runner-work}/repo-b:${RUNNER_WORKDIR_BASE:-/tmp/github-runner-work}/repo-b
