@@ -14,10 +14,19 @@ if [ -S "${DOCKER_SOCK}" ]; then
     fi
 fi
 
-# 2. 准备工作目录
-RUNNER_WORKDIR="${RUNNER_WORKDIR:-/tmp/github-runner-work}"
-mkdir -p "${RUNNER_WORKDIR}"
-chown -R runner:runner "${RUNNER_WORKDIR}"
+# 2. 解析 Runner 名称并准备隔离的工作目录（兼容多副本并发）
+if [ -n "${RUNNER_NAME:-}" ]; then
+    EFFECTIVE_RUNNER_NAME="${RUNNER_NAME}"
+elif [ -n "${RUNNER_NAME_PREFIX:-}" ]; then
+    EFFECTIVE_RUNNER_NAME="${RUNNER_NAME_PREFIX}-$(hostname)"
+else
+    EFFECTIVE_RUNNER_NAME="$(hostname)"
+fi
+
+RUNNER_WORKDIR_ROOT="${RUNNER_WORKDIR:-/tmp/github-runner-work}"
+RUNNER_INSTANCE_WORKDIR="${RUNNER_WORKDIR_ROOT}/${EFFECTIVE_RUNNER_NAME}"
+mkdir -p "${RUNNER_INSTANCE_WORKDIR}"
+chown -R runner:runner "${RUNNER_INSTANCE_WORKDIR}"
 
 # 3. 校验必填参数
 if [ -z "${GITHUB_URL:-}" ]; then
@@ -88,13 +97,12 @@ if [ -z "${REG_TOKEN}" ]; then
 fi
 
 # 4. 组装 config.sh 参数
-RUNNER_NAME="${RUNNER_NAME:-$(hostname)}"
 CONFIG_ARGS=(
     --unattended
     --url "${GITHUB_URL}"
     --token "${REG_TOKEN}"
-    --name "${RUNNER_NAME}"
-    --work "${RUNNER_WORKDIR}"
+    --name "${EFFECTIVE_RUNNER_NAME}"
+    --work "${RUNNER_INSTANCE_WORKDIR}"
     --replace
 )
 
@@ -112,12 +120,12 @@ fi
 
 cd /actions-runner
 
-echo "Configuring runner '${RUNNER_NAME}' for ${GITHUB_URL}..."
+echo "Configuring runner '${EFFECTIVE_RUNNER_NAME}' for ${GITHUB_URL} (workdir: ${RUNNER_INSTANCE_WORKDIR})..."
 gosu runner ./config.sh "${CONFIG_ARGS[@]}"
 
 # 5. 退出时自动注销 Runner
 cleanup() {
-    echo "Removing runner '${RUNNER_NAME}'..."
+    echo "Removing runner '${EFFECTIVE_RUNNER_NAME}'..."
     local remove_token="${REG_TOKEN}"
     if [ -n "${GITHUB_TOKEN:-}" ]; then
         local remove_endpoint

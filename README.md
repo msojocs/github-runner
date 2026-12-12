@@ -34,9 +34,10 @@ docker compose down
 
 容器收到停止信号时会自动调用 `config.sh remove` 注销 Runner。
 
-## 添加更多仓库
+## 并发与多仓库扩展
 
-在 `docker-compose.yml` 中复制一个 `runner-repo-*` 服务块，修改 `container_name`、`GITHUB_URL`、`RUNNER_NAME` 以及独立的 `RUNNER_WORKDIR` 子目录即可。
+- **单仓库并发**：在 `.env` 中调大对应仓库的 `REPO_A_REPLICAS`（默认 `1`），再执行 `docker compose up -d` 即可自动扩容或缩容；每个副本会自动以 `<RUNNER_NAME_PREFIX>-<hostname>` 注册并使用独立工作子目录，互不干扰。
+- **添加更多仓库**：在 `docker-compose.yml` 中复制一个 `runner-repo-*` 服务块，修改 `deploy.replicas`、`GITHUB_URL`、`RUNNER_NAME_PREFIX` 以及独立的 `RUNNER_WORKDIR` 子目录即可。
 
 ## 注意事项
 
